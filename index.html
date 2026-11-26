@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desafio das Cartas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: game show de sala de aula — tenso, animado, encorajador
+   IDEA: as cartas de pergunta/resposta do PDF viram um jogo de virar cartas
+   PICTURE: a carta grande no centro, que vira para mostrar a resposta e a explicação
+   COLOUR and TYPE: lousa verde-petróleo profunda, cartas brancas, laranja-tangerina de destaque, giz que sobe e some; Baloo 2 + Nunito
+   LAYOUT: placar no topo, carta + alternativas numa coluna, trilha das 4 estações embaixo */
+:root{color-scheme:light dark;
+--bg:light-dark(#0f3a40,#081c20);--paper:light-dark(#ffffff,#112a2f);--ink:light-dark(#10232a,#eaf6f4);
+--soft:light-dark(#566a6e,#9fbcbc);--line:light-dark(#10232a,#2f5258);--hi:#ff8a3d;--gold:#ffc93c;
+--ok:light-dark(#178a4c,#4ade80);--bad:light-dark(#d62839,#ff6b7a);--chip:light-dark(#edf5f4,#1b3a40)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3,.big{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+button{font:inherit;cursor:pointer;border:0;color:inherit}
+button:focus-visible{outline:3px solid var(--hi);outline-offset:3px}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,14px) 40px}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;color:#fff;margin-bottom:16px}
+.top h1{font-size:clamp(26px,5vw,36px)}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.pill{background:rgba(255,255,255,.16);color:#fff;border-radius:999px;padding:6px 14px;font-weight:800;white-space:nowrap}
+.pill b{color:var(--hi)}
+.card{background:var(--paper);border:3px solid var(--line);border-radius:28px;box-shadow:0 10px 0 rgba(0,0,0,.25);padding:clamp(20px,4vw,34px);position:relative}
+.tag{display:inline-block;font-family:"Baloo 2";font-weight:800;font-size:22px;padding:2px 14px;border-radius:12px;color:#fff;margin-bottom:10px}
+.q{font-size:clamp(19px,3.2vw,23px);font-weight:700;margin:0 0 6px}
+.meta{color:var(--soft);font-size:14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.timer{height:8px;border-radius:9px;background:var(--chip);overflow:hidden;margin:14px 0 18px}
+.timer i{display:block;height:100%;width:100%;background:var(--hi);transition:width 1s linear}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.opt{background:var(--chip);border:3px solid transparent;border-radius:18px;min-height:64px;padding:10px 14px;font-weight:800;font-size:22px;display:flex;align-items:center;gap:12px;text-align:left;transition:transform .12s}
+.opt:hover:not(:disabled){transform:translateY(-2px);border-color:var(--line)}
+.opt .k{flex:none;width:30px;height:30px;border-radius:9px;background:var(--paper);font-size:15px;display:grid;place-items:center;color:var(--soft)}
+.opt.ok{background:var(--ok);color:#fff}.opt.bad{background:var(--bad);color:#fff}
+.opt:disabled{cursor:default}.opt.dim{opacity:.45}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.05;margin:0 3px}
+.fr span:first-child{border-bottom:2.5px solid currentColor;padding:0 3px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.btn{background:var(--hi);color:#0f1630;font-weight:800;border-radius:16px;padding:12px 22px;min-height:48px;font-size:18px;box-shadow:0 4px 0 #b9541a}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #b9541a}
+.ghost{background:var(--chip);color:var(--ink);font-weight:800;border-radius:16px;padding:12px 18px;min-height:48px}
+.ghost:disabled{opacity:.4;cursor:default}
+.explain{margin-top:18px;border-top:3px dashed var(--line);padding-top:16px;display:none}
+.explain.show{display:block;animation:flip .45s ease}
+@keyframes flip{from{transform:rotateX(70deg);opacity:0}to{transform:none;opacity:1}}
+.verdict{font-family:"Baloo 2";font-size:28px;font-weight:800}
+.verdict.ok{color:var(--ok)}.verdict.bad{color:var(--bad)}
+.steps{margin:8px 0 0;padding-left:22px}.steps li{margin:4px 0}
+.hint{background:light-dark(#fff6d6,#3a3214);border-radius:14px;padding:10px 14px;margin-top:14px;display:none}
+.hint.show{display:block}
+.pizza{float:right;margin:0 0 8px 12px}
+.track{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:22px}
+.st{background:rgba(255,255,255,.14);color:#fff;border-radius:14px;padding:8px 10px;font-size:14px;font-weight:700;text-align:center}
+.st.on{background:var(--hi);color:#0f1630}
+.st .dots{display:flex;justify-content:center;gap:4px;margin-top:4px}
+.st .dots i{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.35)}
+.st.on .dots i{background:rgba(15,22,48,.25)}
+.st .dots i.y{background:#4ade80}.st .dots i.n{background:#ff6b7a}
+.lives{color:#ff6b7a;letter-spacing:2px;font-size:18px}.lives i{font-style:normal;color:rgba(255,255,255,.3)}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9}
+.count{font-family:"Baloo 2";font-weight:800;font-size:clamp(80px,20vw,140px);color:var(--bg);line-height:1;margin:10px 0}
+.clock b{font-family:"Baloo 2";font-size:22px;display:inline-block}
+body.hot{background:light-dark(#7a0f22,#33070f);transition:background .4s}
+body.hot .timer i{background:#ff3b4f}body.hot .clock b{color:var(--bad)}
+body.hot .card{animation:beat 1s infinite}
+@keyframes beat{0%,100%{box-shadow:0 10px 0 rgba(0,0,0,.25)}50%{box-shadow:0 10px 0 rgba(0,0,0,.25),0 0 0 8px rgba(255,59,79,.45)}}
+.shake{animation:shake .45s}@keyframes shake{20%{transform:translateX(-12px)}40%{transform:translateX(10px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
+.opt.pick{background:var(--hi);color:#0f1630;animation:blink .35s infinite alternate}@keyframes blink{to{opacity:.6}}
+.susp{font-family:"Baloo 2";font-size:28px;font-weight:800}
+.susp span{animation:dot 1s infinite}.susp span:nth-child(2){animation-delay:.2s}.susp span:nth-child(3){animation-delay:.4s}@keyframes dot{50%{opacity:0}}
+.card.gold{border-color:#c99400;background:linear-gradient(160deg,light-dark(#fff8dc,#2e2610),var(--paper) 45%)}
+.goldban{background:var(--gold);color:#0f1630;font-family:"Baloo 2";font-weight:800;font-size:20px;text-align:center;border-radius:14px;padding:6px;margin-bottom:12px}
+.lastlife{color:var(--bad);font-weight:800;margin-bottom:8px}
+.newrec{font-family:"Baloo 2";font-weight:800;font-size:26px;color:#c99400;margin:4px 0}
+#chalk{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+#chalk span{position:absolute;bottom:-60px;color:#fff;font-family:"Baloo 2",serif;font-weight:600;opacity:0;animation:rise var(--d) linear var(--w) infinite;will-change:transform,opacity}
+@keyframes rise{0%{transform:translate(0,0) rotate(0);opacity:0;filter:blur(0)}12%{opacity:var(--o)}70%{opacity:calc(var(--o)*.6)}100%{transform:translate(var(--x),-112vh) rotate(var(--r)) scale(1.4);opacity:0;filter:blur(3px)}}
+body.hot #chalk span{color:#ffb3bd}
+.wrap{position:relative;z-index:1}
+.hero{text-align:center}
+.hero h2{font-size:clamp(34px,7vw,52px)}
+.decks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:22px 0}
+.deck{border-radius:16px;padding:14px 8px;color:#fff;font-family:"Baloo 2";font-weight:800;font-size:18px;transform:rotate(var(--r));box-shadow:0 5px 0 rgba(0,0,0,.2)}
+.deck small{display:block;font-family:Nunito;font-weight:700;font-size:13px;opacity:.9}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;text-align:left}
+.mode{background:var(--chip);border-radius:20px;padding:16px;border:3px solid transparent}
+.mode:hover{border-color:var(--line)}
+.mode b{font-family:"Baloo 2";font-size:22px;display:block}
+.mode span{color:var(--soft);font-size:15px}
+input[type=text]{font:inherit;font-size:16px;padding:12px 14px;border-radius:14px;border:3px solid var(--line);background:var(--paper);color:var(--ink);width:min(320px,100%)}
+.small{font-size:14px;color:var(--soft)}
+.res{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
+.res div{background:var(--chip);border-radius:16px;padding:12px 8px;text-align:center}
+.res b{font-family:"Baloo 2";font-size:28px;display:block}
+.medal{font-size:clamp(40px,9vw,64px);color:var(--gold);letter-spacing:4px}.medal i{font-style:normal;color:var(--chip)}
+.pop{animation:pop .35s ease}@keyframes pop{50%{transform:scale(1.15)}}
+@media(max-width:600px){.opts,.modes{grid-template-columns:1fr}.decks,.res{grid-template-columns:repeat(2,minmax(0,1fr))}.track{grid-template-columns:repeat(2,minmax(0,1fr))}.pizza{width:90px;height:90px}}
+@media(prefers-reduced-motion:reduce){#chalk{display:none}*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="chalk" aria-hidden="true"></div>
+<div class="wrap">
+  <div class="top">
+    <h1>Desafio das Cartas</h1>
+    <div class="stats" id="stats" hidden>
+      <span class="pill">Pontos <b id="pts">0</b></span>
+      <span class="pill lives" id="lives"></span>
+      <span class="pill">Combo <b id="streak">x1</b></span>
+      <span class="pill" id="prog">1/12</span>
+    </div>
+  </div>
+  <main id="app"></main>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div class="track" id="track"></div>
+  <p style="text-align:center;margin-top:18px"><button class="ghost" id="mute" style="background:rgba(255,255,255,.14);color:#fff">Som: ligado</button></p>
+</div>
+<script>
+{
+const T={afim:{n:"Função afim",c:"#2563eb"},porc:{n:"Porcentagem",c:"#e11d48"},frac:{n:"Fração",c:"#9333ea"},eq:{n:"Equação",c:"#0d9488"}};
+const ORDER=["afim","porc","frac","eq"];
+const fr=(a,b)=>`<span class="fr"><span>${a}</span><span>${b}</span></span>`;
+const money=v=>"R$ "+v.toLocaleString("pt-BR",{minimumFractionDigits:2});
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function uniq(ans,cands,fmt){const s=[ans];for(const c of cands){if(s.length>=4)break;if(c>0&&!s.includes(c))s.push(c)}let k=1;while(s.length<4){const c=ans+k*(k%2?1:-1)*Math.ceil(k/2);if(c>0&&!s.includes(c))s.push(c);k++}return s.map(fmt)}
+
+/* ---------- geradores de questões ---------- */
+function afim(a,b,x){const r=a*x+b;return{t:"afim",
+ q:`Dada a função afim f(x) = ax + b, com <b>a = ${a}</b> e <b>b = ${b}</b>, qual é o valor de <b>f(${x})</b>?`,
+ ans:String(r),opts:uniq(r,[a*x,a+x+b,a*(x+b),a*x-b,a+b],String),
+ hint:`Troque o x por ${x}: f(${x}) = ${a} · ${x} + ${b}. Primeiro a multiplicação!`,
+ steps:[`Montamos a lei: f(x) = ${a}x + ${b}`,`Substituímos x por ${x}: f(${x}) = ${a} · ${x} + ${b}`,`Multiplicamos: ${a} · ${x} = ${a*x}`,`Somamos: ${a*x} + ${b} = <b>${r}</b>`]}}
+function porc(who,item,price,p){const d=price*p/100,r=price-d;return{t:"porc",
+ q:`${who} comprou ${item} de <b>${money(price)}</b>. A loja dava <b>${p}% de desconto</b> à vista. Quanto ${who} pagou com o desconto?`,
+ ans:money(r),opts:uniq(r,[d,price+d,price-p,price*(100+p)/100],money),
+ hint:`Descubra quanto é ${p}% de ${money(price)} e depois tire esse valor do preço.`,
+ steps:[p===50?`50% é a metade: ${money(price)} ÷ 2 = ${money(d)}`:`${p}% de ${price} = ${price} × ${p} ÷ 100 = ${money(d)}`,`Esse é o valor do desconto.`,`Preço final: ${money(price)} − ${money(d)} = <b>${money(r)}</b>`]}}
+function frac(who,obj,d,k,mode){/* mode "comeu": deu quanto comeu, pergunta sobra; "sobrou": deu sobra, pergunta comeu */
+ const giv=k,res=d-k;
+ const q=mode==="comeu"?`${who} tinha ${obj} inteira e comeu ${fr(giv,d)} dela. Que fração representa a parte que <b>sobrou</b>?`
+  :`${who} tinha ${obj} e comeu alguns pedaços. Sobrou ${fr(giv,d)} dela. Que fração representa a parte que <b>comeu</b>?`;
+ const asked=mode==="comeu"?"sobrou":"comeu";
+ const raw=[[res,d],[giv,d],[d,res],[res,giv],[giv,res],[res+1,d],[res-1,d]];
+ const seen=new Set(),opts=[];for(const [a,b] of raw){const key=a+"/"+b;if(a>0&&b>0&&!seen.has(key)){seen.add(key);opts.push(fr(a,b))}if(opts.length===4)break}
+ return{t:"frac",q,ans:fr(res,d),opts,pizza:{d,k:res},
+ hint:`O inteiro vale ${fr(d,d)}. Quanto falta de ${fr(giv,d)} para completar ${fr(d,d)}?`,
+ steps:[`O inteiro (${obj}) é ${fr(d,d)}: ${d} pedaços iguais.`,(mode==="comeu"?`Foram comidos ${giv} desses pedaços.`:`Sobraram ${giv} desses pedaços.`),(mode==="comeu"?`Sobraram: ${d} − ${giv} = ${res} pedaços.`:`Foram comidos: ${d} − ${giv} = ${res} pedaços.`),`Resposta: <b>${fr(res,d)}</b>`]}}
+function eq(a,b,x){const c=a*x+b;return{t:"eq",
+ q:`Resolva a equação: <b>${a}x + ${b} = ${c}</b>`,
+ ans:"x = "+x,opts:uniq(x,[x+1,c-b,x-1,Math.round((c+b)/a),c/a|0],v=>"x = "+v),
+ hint:`Primeiro passe o ${b} para o outro lado (subtraindo). Depois divida por ${a}.`,
+ steps:[`${a}x + ${b} = ${c}`,`Tiramos ${b} dos dois lados: ${a}x = ${c} − ${b} = ${c-b}`,`Dividimos por ${a}: x = ${c-b} ÷ ${a}`,`<b>x = ${x}</b>  (confira: ${a}·${x} + ${b} = ${c} ✔)`]}}
+
+/* as 12 cartas do PDF */
+const PDF=()=>[afim(3,15,5),afim(4,10,2),afim(5,20,3),
+ porc("Thais","um tênis",800,50),porc("A família da Fabíola","uma pizza",100,20),porc("Heloisa","um vestido",300,50),
+ frac("Daniele","uma torta",9,3,"comeu"),frac("Mariana","uma pizza",8,4,"comeu"),frac("Pedro","uma barra de chocolate",10,3,"sobrou"),
+ eq(3,3,3),eq(4,2,4),eq(5,3,5)];
+function randomSet(){const out=[];const names=["Ana","Lucas","Bia","João","Sofia","Davi","Lara","Enzo"];
+ for(let i=0;i<3;i++)out.push(afim(rnd(2,9),rnd(1,20),rnd(1,9)));
+ const prices=[40,60,80,100,120,150,200,240,300,400,500,800],items=["um tênis","uma mochila","um fone","uma camiseta","um livro","um boné"];
+ for(let i=0;i<3;i++){let p,pr;do{p=pick([10,20,25,50]);pr=pick(prices)}while(pr*p%100);out.push(porc(pick(names),pick(items),pr,p))}
+ const objs=["uma pizza","uma barra de chocolate","uma torta","uma melancia"];
+ for(let i=0;i<3;i++){const d=rnd(4,12),k=rnd(1,d-1);out.push(frac(pick(names),pick(objs),d,k,pick(["comeu","sobrou"])))}
+ for(let i=0;i<3;i++)out.push(eq(rnd(2,9),rnd(1,15),rnd(1,10)));
+ return out}
+
+function pizzaSVG(d,k){const R=50,c=60;let s=`<svg class="pizza" width="120" height="120" viewBox="0 0 120 120" aria-label="${k} de ${d} partes destacadas">`;
+ for(let i=0;i<d;i++){const a0=i/d*2*Math.PI-Math.PI/2,a1=(i+1)/d*2*Math.PI-Math.PI/2;
+  const x0=c+R*Math.cos(a0),y0=c+R*Math.sin(a0),x1=c+R*Math.cos(a1),y1=c+R*Math.sin(a1);
+  s+=`<path d="M${c},${c} L${x0.toFixed(1)},${y0.toFixed(1)} A${R},${R} 0 ${1/d>.5?1:0} 1 ${x1.toFixed(1)},${y1.toFixed(1)} Z" fill="${i<k?"#ffc93c":"#e7e9f3"}" stroke="#0f1630" stroke-width="2"/>`}
+ return s+"</svg>"}
+
+
+/* ---------- símbolos de giz que sobem e somem ---------- */
+{const SYM=["+","−","×","÷","=","π","√","%","∞","≠","≤","Δ","θ","∑","x²","f(x)","½","¾","ax+b","3x","∠","±","y","%"];
+ const box=document.getElementById("chalk"),n=innerWidth<600?14:26;
+ box.innerHTML=Array.from({length:n},(_,i)=>{const d=16+Math.random()*16;
+  return `<span style="left:${(i/n*100+Math.random()*4).toFixed(1)}%;font-size:${(18+Math.random()*30)|0}px;--d:${d.toFixed(1)}s;--w:${(-Math.random()*d).toFixed(1)}s;--x:${((Math.random()-.5)*120)|0}px;--r:${((Math.random()-.5)*90)|0}deg;--o:${(.07+Math.random()*.09).toFixed(2)}">${SYM[i%SYM.length]}</span>`}).join("")}
+/* ---------- som (Web Audio, sem arquivos) ---------- */
+let AC=null,muted=false;try{muted=localStorage.getItem("dc_mute")==="1"}catch(e){}
+function audio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==="suspended")AC.resume().catch(()=>{})}
+function tone(f,d,type="square",vol=.08,when=0){if(muted||!AC)return;const t=AC.currentTime+when,o=AC.createOscillator(),g=AC.createGain();
+ o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.02)}
+const SFX={
+ tick:(hot)=>tone(hot?1320:880,.06,"square",hot?.09:.05),
+ drum:()=>{for(let i=0;i<14;i++)tone(110+i*6,.07,"triangle",.12,i*.09)},
+ win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.18,"square",.07,i*.09)),
+ gold:()=>[523,659,784,1047,1319,1568].forEach((f,i)=>tone(f,.2,"square",.07,i*.08)),
+ lose:()=>{tone(220,.35,"sawtooth",.08);tone(155,.5,"sawtooth",.08,.25)},
+ over:()=>[392,330,262,196].forEach((f,i)=>tone(f,.35,"sawtooth",.07,i*.28)),
+ go:()=>tone(1047,.25,"square",.08)};
+
+/* ---------- confete ---------- */
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function confetti(gold){if(reduce)return;const cv=document.getElementById("fx"),x=cv.getContext("2d");cv.width=innerWidth;cv.height=innerHeight;
+ const cols=gold?["#ffc93c","#ffe08a","#fff"]:["#ffc93c","#4ade80","#ff6b7a","#7b2cbf","#fff"];
+ const P=Array.from({length:gold?160:80},()=>({x:innerWidth/2,y:innerHeight*.45,vx:(Math.random()-.5)*16,vy:-Math.random()*14-4,s:4+Math.random()*6,c:pick(cols),r:Math.random()*6}));
+ let f=0;(function loop(){x.clearRect(0,0,cv.width,cv.height);for(const p of P){p.vy+=.45;p.x+=p.vx;p.y+=p.vy;p.r+=.2;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);x.restore()}
+  if(++f<90)requestAnimationFrame(loop);else x.clearRect(0,0,cv.width,cv.height)})()}
+
+/* ---------- estado ---------- */
+const app=document.getElementById("app"),track=document.getElementById("track");
+let S=null,timerId=null,suspId=null;
+const LIMIT=25,LIVES=3;
+let best=0;try{best=+localStorage.getItem("dc_best")||0}catch(e){}
+const muteBtn=document.getElementById("mute");
+function paintMute(){muteBtn.textContent=muted?"Som: desligado":"Som: ligado";muteBtn.setAttribute("aria-pressed",String(!muted))}
+muteBtn.onclick=()=>{muted=!muted;try{localStorage.setItem("dc_mute",muted?"1":"0")}catch(e){}audio();paintMute()};paintMute();
+
+function home(){clearInterval(timerId);clearTimeout(suspId);document.getElementById("stats").hidden=true;track.innerHTML="";document.body.classList.remove("hot");
+ app.innerHTML=`<div class="card hero">
+  <h2>Você aguenta a pressão?</h2>
+  <p>12 cartas, 4 estações, <b>${LIVES} vidas</b> e <b>${LIMIT} segundos</b> por carta. Se o tempo acabar, conta como erro. Acertos seguidos multiplicam os pontos — e a <b>última carta é de ouro</b>: vale o dobro.</p>
+  <div class="decks">${ORDER.map((t,i)=>`<div class="deck" style="background:${T[t].c};--r:${[-4,3,-2,4][i]}deg">${T[t].n}<small>3 cartas</small></div>`).join("")}</div>
+  <p><label for="nome"><b>Seu nome</b></label><br><input type="text" id="nome" maxlength="30" placeholder="Digite seu nome"></p>
+  <div class="modes">
+   <button class="mode" id="m1"><b>Cartas da aula</b><span>As 12 questões do material, na ordem das estações.</span></button>
+   <button class="mode" id="m2"><b>Desafio surpresa</b><span>12 questões novas sorteadas — cada partida é diferente.</span></button>
+  </div>
+  ${best?`<p class="small">Recorde a bater neste aparelho: <b>${best}</b> pontos</p>`:""}
+ </div>`;
+ let nm="";try{nm=localStorage.getItem("dc_nome")||""}catch(e){}
+ const inp=document.getElementById("nome");inp.value=nm;
+ const go=set=>{audio();const n=inp.value.trim();try{localStorage.setItem("dc_nome",n)}catch(e){}start(set,n)};
+ document.getElementById("m1").onclick=()=>go(PDF());
+ document.getElementById("m2").onclick=()=>go(randomSet());}
+
+function start(qs,name){S={qs:qs.map(q=>({...q,opts:shuffle(q.opts)})),i:0,pts:0,streak:0,bestStreak:0,name,res:qs.map(()=>null),retry:[],inRetry:false,total:qs.length,lives:LIVES,over:false};
+ document.getElementById("stats").hidden=false;countdown()}
+
+function countdown(){let n=3;const draw=()=>{app.innerHTML=`<div class="card hero"><p class="small">Prepare-se${S.name?", "+esc(S.name):""}!</p><div class="count pop">${n||"Valendo!"}</div></div>`};
+ draw();tone(660,.15);const id=setInterval(()=>{n--;if(n<0){clearInterval(id);show();return}draw();n?tone(660,.15):SFX.go()},800)}
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+function paintLives(hit){const el=document.getElementById("lives");el.innerHTML="♥".repeat(S.lives)+`<i>${"♥".repeat(LIVES-S.lives)}</i>`;if(hit){el.classList.remove("pop");void el.offsetWidth;el.classList.add("pop")}}
+function isGold(){return !S.inRetry&&S.i===S.total-1}
+function mult(){return S.streak>=5?3:S.streak>=3?2:1}
+
+function drawTrack(){const base=S.qs.slice(0,S.total);
+ track.innerHTML=ORDER.map(t=>{const idx=base.map((q,i)=>q.t===t?i:-1).filter(i=>i>=0);
+  const cur=!S.inRetry&&S.qs[S.i]&&S.qs[S.i].t===t;
+  return `<div class="st ${cur?"on":""}">${T[t].n}<div class="dots">${idx.map(i=>`<i class="${S.res[i]===true?"y":S.res[i]===false?"n":""}"></i>`).join("")}</div></div>`}).join("")}
+
+function show(){clearInterval(timerId);const q=S.qs[S.i];S.hintUsed=false;S.left=LIMIT;S.done=false;document.body.classList.remove("hot");
+ const gold=isGold();
+ document.getElementById("pts").textContent=S.pts;document.getElementById("streak").textContent=mult()>1?`x${mult()}`:"x1";paintLives();
+ document.getElementById("prog").textContent=S.inRetry?"Revanche":`${S.i+1}/${S.total}`;
+ app.innerHTML=`<div class="card ${gold?"gold":""}" id="card">
+  ${gold?`<div class="goldban">Carta de ouro · vale o dobro</div>`:""}
+  ${S.lives===1?`<div class="lastlife">Última vida! Pense bem…</div>`:""}
+  <span class="tag" style="background:${T[q.t].c}">${T[q.t].n}</span>
+  <p class="q">${q.q}</p>
+  <div class="meta"><span class="clock"><b id="sec">${LIMIT}</b> s</span><span>Teclas 1 a 4 respondem</span></div>
+  <div class="timer"><i id="bar"></i></div>
+  <div class="opts">${q.opts.map((o,j)=>`<button class="opt" data-j="${j}"><span class="k">${j+1}</span><span>${o}</span></button>`).join("")}</div>
+  <div class="hint" id="hint"><b>Dica:</b> ${q.hint}</div>
+  <div class="row"><button class="ghost" id="hb">Pedir dica (vale metade)</button></div>
+  <div class="explain" id="ex"></div>
+ </div>`;
+ app.querySelectorAll(".opt").forEach(b=>b.onclick=()=>answer(+b.dataset.j));
+ document.getElementById("hb").onclick=e=>{S.hintUsed=true;document.getElementById("hint").classList.add("show");e.target.disabled=true};
+ drawTrack();
+ timerId=setInterval(()=>{S.left=Math.max(0,S.left-1);const sec=document.getElementById("sec"),bar=document.getElementById("bar");
+  if(sec)sec.textContent=S.left;if(bar)bar.style.width=(S.left/LIMIT*100)+"%";
+  if(S.left<=10&&S.left>0){document.body.classList.add("hot");SFX.tick(S.left<=5);if(sec){sec.classList.remove("pop");void sec.offsetWidth;sec.classList.add("pop")}}
+  if(!S.left){clearInterval(timerId);answer(-1)}},1000)}
+
+function answer(j){if(S.done)return;S.done=true;clearInterval(timerId);document.body.classList.remove("hot");
+ const btns=[...app.querySelectorAll(".opt")];btns.forEach(b=>b.disabled=true);document.getElementById("hb").disabled=true;
+ if(j<0)return reveal(j);
+ btns[j].classList.add("pick");
+ const ex=document.getElementById("ex");ex.innerHTML=`<div class="susp">Resposta final<span>.</span><span>.</span><span>.</span></div>`;ex.classList.add("show");
+ SFX.drum();suspId=setTimeout(()=>reveal(j),1400)}
+
+function reveal(j){const q=S.qs[S.i],ok=j>=0&&q.opts[j]===q.ans,gold=isGold(),timeout=j<0;
+ const btns=[...app.querySelectorAll(".opt")];
+ btns.forEach((b,k)=>{b.classList.remove("pick");if(q.opts[k]===q.ans)b.classList.add("ok");else if(k===j)b.classList.add("bad");else b.classList.add("dim")});
+ let gain=0;
+ if(ok){S.streak++;S.bestStreak=Math.max(S.bestStreak,S.streak);
+  gain=(100+Math.round(S.left/LIMIT*100))*mult();if(gold)gain*=2;if(S.hintUsed)gain=Math.round(gain/2);if(S.inRetry)gain=Math.round(gain/2);S.pts+=gain;
+  gold?SFX.gold():SFX.win();confetti(gold)}
+ else{S.streak=0;S.lives--;SFX.lose();const c=document.getElementById("card");c.classList.remove("shake");void c.offsetWidth;c.classList.add("shake")}
+ if(!S.inRetry)S.res[S.i]=ok;else if(ok)S.res[q.orig]=true;
+ if(!ok&&!S.inRetry)S.retry.push({...q,orig:S.i,opts:shuffle(q.opts)});
+ if(S.lives<=0)S.over=true;
+ const cheers=["Mandou bem!","Isso aí!","Na mosca!","Que fera!","Craque!"],oops=["Quase!","Não foi dessa vez.","Bora entender!"];
+ const ex=document.getElementById("ex");
+ ex.innerHTML=`${q.pizza?pizzaSVG(q.pizza.d,q.pizza.k):""}
+  <div class="verdict ${ok?"ok":"bad"}">${ok?pick(cheers)+` +${gain}`:timeout?"Tempo esgotado!":pick(oops)}</div>
+  ${ok&&mult()>1?`<p><b>Sequência de ${S.streak}!</b> Pontos multiplicados por ${mult()}.</p>`:""}
+  ${!ok?`<p><b>Você perdeu uma vida.</b> ${S.over?"Acabaram as vidas!":`Restam ${S.lives}.`}</p>`:""}
+  <p style="margin:6px 0 0">${ok?"Veja o caminho:":`A resposta certa é <b>${q.ans}</b>. Veja como chegar lá:`}</p>
+  <ol class="steps">${q.steps.map(s=>`<li>${s}</li>`).join("")}</ol>
+  ${!ok&&!S.inRetry&&!S.over?`<p class="small">Essa carta volta no final para a revanche.</p>`:""}
+  <div class="row" style="clear:both"><button class="btn" id="nx">${nextLabel()}</button></div>`;
+ ex.classList.remove("show");void ex.offsetWidth;ex.classList.add("show");
+ const p=document.getElementById("pts");p.textContent=S.pts;p.classList.remove("pop");void p.offsetWidth;if(ok)p.classList.add("pop");
+ document.getElementById("streak").textContent=`x${mult()}`;paintLives(!ok);
+ drawTrack();
+ const nx=document.getElementById("nx");nx.onclick=next;nx.focus({preventScroll:true});ex.scrollIntoView({behavior:"smooth",block:"nearest"})}
+
+function nextLabel(){if(S.over)return"Ver resultado →";return S.i+1<S.qs.length?"Próxima carta →":(!S.inRetry&&S.retry.length?"Ir para a revanche →":"Ver resultado →")}
+function next(){if(S.over)return finish();
+ if(S.i+1<S.qs.length){S.i++;return show()}
+ if(!S.inRetry&&S.retry.length){S.inRetry=true;S.qs=S.qs.concat(S.retry);S.i++;return show()}
+ finish()}
+
+function finish(){clearInterval(timerId);track.innerHTML="";document.getElementById("stats").hidden=true;document.body.classList.remove("hot");
+ const first=S.res.slice(0,S.total);const hits=first.filter(r=>r===true).length;
+ const record=S.pts>best;if(record){best=S.pts;try{localStorage.setItem("dc_best",best)}catch(e){}}
+ const pct=hits/S.total;
+ const nst=S.over?0:pct===1?3:pct>=.75?2:pct>=.5?1:0;
+ const title=S.over?"Fim de jogo!":["Vamos treinar mais!","Bom caminho!","Ótimo trabalho!","Gabaritou!"][nst];
+ const medal="★".repeat(nst)+"<i>"+"★".repeat(3-nst)+"</i>";
+ const per=ORDER.map(t=>{const idx=S.qs.slice(0,S.total).map((q,i)=>q.t===t?i:-1).filter(i=>i>=0);return{t,h:idx.filter(i=>first[i]).length,n:idx.filter(i=>first[i]!==null).length}});
+ const weak=per.filter(p=>p.n&&p.h<p.n).map(p=>T[p.t].n);
+ S.over?SFX.over():(nst>=2?SFX.gold():SFX.win());if(record&&S.pts>0)confetti(true);
+ app.innerHTML=`<div class="card hero">
+  <div class="medal">${medal}</div>
+  <h2>${title}${S.name?" "+esc(S.name):""}</h2>
+  ${S.over?`<p>As vidas acabaram na carta ${Math.min(S.i+1,S.total)} de ${S.total}. Você consegue ir mais longe!</p>`:""}
+  ${record&&S.pts>0?`<p class="newrec">Novo recorde!</p>`:""}
+  <p><b style="font-size:26px">${S.pts}</b> pontos · maior sequência: <b>${S.bestStreak}</b> · recorde: <b>${best}</b></p>
+  <div class="res">${per.map(p=>`<div><b style="color:${T[p.t].c}">${p.n?p.h+"/"+p.n:"—"}</b>${T[p.t].n}</div>`).join("")}</div>
+  <p>${weak.length?`Vale revisar: <b>${weak.join(", ")}</b>. Tente o Desafio surpresa para praticar com números novos!`:"Você dominou as quatro estações. Que tal o Desafio surpresa?"}</p>
+  <div class="row" style="justify-content:center">
+   <button class="btn" id="again">Jogar de novo</button>
+   <button class="ghost" id="rnd">Desafio surpresa</button>
+  </div></div>`;
+ document.getElementById("again").onclick=home;
+ document.getElementById("rnd").onclick=()=>{audio();start(randomSet(),S.name)}}
+
+document.addEventListener("keydown",e=>{if(!S||e.target.tagName==="INPUT")return;
+ if(!S.done&&/^[1-4]$/.test(e.key)){const b=app.querySelector(`.opt[data-j="${+e.key-1}"]`);if(b)answer(+e.key-1)}});
+home();
+}
+</script>
+</body>
+</html>
